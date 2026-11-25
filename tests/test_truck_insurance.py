@@ -177,7 +177,7 @@ class TruckInsuranceTests(unittest.TestCase):
         upgrade(directory=MIGRATIONS)
         config = Config()
         config.set_main_option('script_location', MIGRATIONS)
-        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['b8d2c4f6a091'])
+        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['c1d2e3f4a5b6'])
 
 
 if __name__ == '__main__':

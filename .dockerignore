@@ -36,3 +36,7 @@ instance/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Android sources/tools are built separately; runtime APK lives in app/downloads.
+.android-tools/
+android/

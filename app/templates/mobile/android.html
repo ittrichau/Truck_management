@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Ứng dụng Android - QL Xe Tải{% endblock %}
+{% block content %}
+<div class="mx-auto" style="max-width: 720px">
+  <h1 class="h4"><i class="bi bi-android2"></i> Ứng dụng Android thử nghiệm</h1>
+  <div class="card mt-3"><div class="card-body">
+    <p>Nhập phơi, tải chứng từ và chia sẻ vị trí bằng điện thoại Android 8 trở lên.</p>
+    {% if apk_available %}
+    <a class="btn btn-primary" href="{{ url_for('mobile.download') }}" data-no-loading><i class="bi bi-download"></i> Tải APK Android</a>
+    {% else %}
+    <div class="alert alert-warning mb-0">Chưa có bản APK trên máy chủ. Vui lòng liên hệ người quản trị hệ thống để cập nhật bản cài.</div>
+    {% endif %}
+  </div></div>
+  <div class="card mt-3"><div class="card-body">
+    <h2 class="h6">Cách cài và thử định vị</h2>
+    <ol class="mb-0">
+      <li>Tải APK trên điện thoại Android; cho phép trình duyệt cài ứng dụng từ nguồn này nếu điện thoại yêu cầu.</li>
+      <li>Mở <strong>QL Xe Tải GPS (Test)</strong>, nhập địa chỉ web HTTPS: <code>{{ request.url_root.rstrip('/') }}</code>.</li>
+      <li>Đăng nhập bằng tài khoản tài xế đã được giao xe, hoặc tài khoản admin để tự thử.</li>
+      <li>Bấm <strong>Bật GPS</strong>, xác nhận chia sẻ và cấp quyền vị trí chính xác. Điện thoại hiện thông báo khi đang chia sẻ.</li>
+      <li>Mở <a href="{{ url_for('mobile.locations') }}">GPS tài xế</a> để xem vị trí gần nhất. Bấm <strong>Dừng GPS</strong> khi kết thúc thử nghiệm.</li>
+    </ol>
+  </div></div>
+  <p class="text-muted small mt-3">Vị trí là của điện thoại, không phải thiết bị gắn trên xe. Mất mạng, hết pin hoặc buộc dừng app có thể làm gián đoạn cập nhật. Bản thử chỉ lưu điểm gần nhất, chưa có lịch sử hành trình; phiên chia sẻ hết hạn sau 24 giờ.</p>
+</div>
+{% endblock %}

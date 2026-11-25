@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d6efd" />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
@@ -232,6 +233,8 @@
             {% endif %}
             {% if current_user.is_admin() %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('management.index') }}"><i class="bi bi-shield-lock"></i> Phân quyền</a></li>
+            <li class="nav-item"><a class="nav-link" href="{{ url_for('mobile.android') }}"><i class="bi bi-android2"></i> Android</a></li>
+            <li class="nav-item"><a class="nav-link" href="{{ url_for('mobile.locations') }}"><i class="bi bi-geo-alt"></i> GPS tài xế</a></li>
             {% endif %}
           </ul>
           <ul class="navbar-nav">
@@ -249,6 +252,9 @@
                     ><i class="bi bi-gear"></i> Đổi mật khẩu</a
                   >
                 </li>
+                {% if current_user.is_admin() %}
+                <li><a class="dropdown-item" href="{{ url_for('mobile.download') }}" download data-no-loading><i class="bi bi-download"></i> Tải APK Android</a></li>
+                {% endif %}
                 <li><hr class="dropdown-divider" /></li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('auth.logout') }}"
@@ -352,6 +358,9 @@
         <div class="list-group list-group-flush">
           {% if current_user.is_admin() %}
           <a href="{{ url_for('management.index') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-shield-lock me-2 text-primary"></i> Phân quyền quản lý</a>
+          <a href="{{ url_for('mobile.android') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-android2 me-2 text-primary"></i> Ứng dụng Android / Tải APK</a>
+          <a href="{{ url_for('mobile.download') }}" class="list-group-item list-group-item-action py-3" download data-no-loading><i class="bi bi-download me-2 text-primary"></i> Tải APK Android trực tiếp</a>
+          <a href="{{ url_for('mobile.locations') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-geo-alt me-2 text-primary"></i> GPS tài xế</a>
           {% endif %}
           <a href="{{ url_for('debts.index') }}" class="list-group-item list-group-item-action py-3">
             <i class="bi bi-cash-stack me-2 text-primary"></i> Công nợ

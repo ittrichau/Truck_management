@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}GPS tài xế - QL Xe Tải{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0"><i class="bi bi-geo-alt"></i> GPS tài xế</h1>
+  <div><a class="btn btn-outline-secondary btn-sm" href="{{ url_for('mobile.android') }}">Tải APK</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('mobile.locations') }}">Làm mới</a></div>
+</div>
+<p class="text-muted">Chỉ hiển thị vị trí điện thoại đã chủ động chia sẻ. Thời gian bên dưới theo giờ Việt Nam; trang tự cập nhật mỗi 30 giây khi không bị ẩn.</p>
+<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>Tài khoản</th><th>Xe lúc bật GPS</th><th>Trạng thái</th><th>Vị trí gần nhất</th><th>Thời điểm GPS</th><th>Máy chủ nhận lúc</th></tr></thead>
+  <tbody>{% for row in rows %}{% set s = row.state %}
+  <tr>
+    <td>{{ s.user.full_name }}{% if s.user.is_admin() %}<span class="badge bg-secondary ms-1">Admin thử</span>{% endif %}</td>
+    <td>{{ s.truck.license_plate if s.truck else 'Chưa gắn xe' }}</td>
+    <td>{% if row.fresh %}<span class="badge bg-success">Đang cập nhật</span>{% elif row.active %}<span class="badge bg-warning text-dark">Chờ / mất cập nhật</span>{% else %}<span class="badge bg-secondary">Đã dừng / hết phiên</span>{% endif %}</td>
+    <td>{% if s.latitude is not none and s.longitude is not none %}
+      <a href="https://www.google.com/maps/search/?api=1&amp;query={{ s.latitude }},{{ s.longitude }}" target="_blank" rel="noopener noreferrer">{{ '%.6f'|format(s.latitude) }}, {{ '%.6f'|format(s.longitude) }}</a>
+      <div class="small text-muted">Sai số khoảng {{ '%.0f'|format(s.accuracy) }} m</div>
+      {% else %}Chưa nhận được vị trí{% endif %}</td>
+    <td><time data-utc="{{ s.captured_at.isoformat() ~ 'Z' if s.captured_at else '' }}">{{ s.captured_at or '—' }}</time></td>
+    <td><time data-utc="{{ s.received_at.isoformat() ~ 'Z' if s.received_at else '' }}">{{ s.received_at or '—' }}</time></td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Chưa có điện thoại bật chia sẻ vị trí.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/mobile_locations.js') }}"></script>{% endblock %}

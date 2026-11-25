@@ -9,6 +9,11 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     ITEMS_PER_PAGE = 20
+    ANDROID_APK_PATH = os.environ.get(
+        'ANDROID_APK_PATH',
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), 'app', 'downloads',
+                     'ql-xe-tai-android-test.apk')
+    )
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max request body
     PHOI_ATTACHMENT_UPLOAD_FOLDER = os.environ.get(
         'PHOI_ATTACHMENT_UPLOAD_FOLDER',

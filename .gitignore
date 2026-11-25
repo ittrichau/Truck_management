@@ -28,3 +28,12 @@ logs.*.log
 # OS
 .DS_Store
 Thumbs.db
+
+# Android build tools, local configuration and signing material
+.android-tools/
+android/.gradle/
+android/.build-home/
+android/**/build/
+android/local.properties
+android/*.keystore
+android/*.jks
