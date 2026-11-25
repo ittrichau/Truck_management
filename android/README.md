@@ -87,6 +87,8 @@ thu hồi quyền và buộc dừng. Chưa có xác nhận trên thiết bị v�
 chỉ từ các kiểm thử SQLite/biên dịch.
 
 Để quay lui: dừng chia sẻ trên các điện thoại và tắt bản triển khai thử; giữ bảng
-mới nếu muốn bảo toàn điểm GPS. Chỉ chạy downgrade về `b8d2c4f6a091` sau khi đã
-xuất dữ liệu cần giữ, vì downgrade xóa bảng GPS mới. Không sửa migration cũ và
-không chạy downgrade toàn bộ cơ sở dữ liệu.
+mới nếu muốn bảo toàn điểm GPS. Sau khi hợp nhất `main`, head là `d8e9f0a1b2c3`.
+Xuất dữ liệu cần giữ và lập kế hoạch riêng trước khi hạ schema có hai nhánh.
+Hạ về `b8d2c4f6a091` sẽ xóa bảng GPS và hạ cả schema ngày hết hạn xe;
+migration ngày hết hạn chặn quay lui nếu làm mất ngày đã sửa/tạo mới.
+Không sửa migration cũ hoặc chạy downgrade toàn bộ cơ sở dữ liệu.

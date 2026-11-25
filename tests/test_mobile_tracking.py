@@ -268,7 +268,7 @@ class MobileMigrationTests(unittest.TestCase):
         migration_dir = str(Path(__file__).resolve().parents[1] / 'migrations')
         config = Config()
         config.set_main_option('script_location', migration_dir)
-        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['c1d2e3f4a5b6'])
+        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['d8e9f0a1b2c3'])
         with TemporaryDirectory() as directory:
             uri = 'sqlite:///' + str(Path(directory) / 'migration.db').replace('\\', '/')
             from config import TestingConfig
@@ -291,6 +291,45 @@ class MobileMigrationTests(unittest.TestCase):
                 self.assertEqual(db.session.execute(text('SELECT full_name FROM users')).scalar(), 'Keep me')
                 db.session.remove()
                 db.engine.dispose()
+
+    def test_merge_upgrades_from_each_branch_preserve_existing_data(self):
+        from unittest.mock import patch
+        from flask_migrate import upgrade
+        from sqlalchemy import inspect, text
+        from config import TestingConfig
+        migration_dir = str(Path(__file__).resolve().parents[1] / 'migrations')
+        for branch in ('c1d2e3f4a5b6', 'c7e8f901a2b3'):
+            with self.subTest(branch=branch), TemporaryDirectory() as directory:
+                uri = 'sqlite:///' + str(Path(directory) / 'merge.db').replace('\\', '/')
+                with patch.object(TestingConfig, 'SQLALCHEMY_DATABASE_URI', uri):
+                    app = create_app('testing')
+                with app.app_context():
+                    try:
+                        upgrade(directory=migration_dir, revision=branch)
+                        db.session.execute(text("INSERT INTO users (id, username, password_hash, full_name, role, is_active) "
+                                                "VALUES (1, 'merge-admin', 'hash', 'Keep me', 'admin', 1)"))
+                        db.session.execute(text("INSERT INTO trucks (id, license_plate, inspection_date, inspection_expiry_months) "
+                                                "VALUES (1, 'MERGE-001', '2026-01-31', 1)"))
+                        if branch == 'c1d2e3f4a5b6':
+                            db.session.execute(text("INSERT INTO mobile_tracking_states "
+                                "(user_id, credential_digest, expires_at, started_at, tracking_active, latitude, longitude) "
+                                "VALUES (1, 'hash', '2026-11-26', '2026-11-25', 0, 10.762622, 106.660172)"))
+                        else:
+                            db.session.execute(text("UPDATE trucks SET inspection_expires_on='2028-02-29' WHERE id=1"))
+                        db.session.commit()
+                        upgrade(directory=migration_dir)
+                        self.assertEqual(db.session.execute(text('SELECT version_num FROM alembic_version')).scalars().all(),
+                                         ['d8e9f0a1b2c3'])
+                        self.assertIn('mobile_tracking_states', inspect(db.engine).get_table_names())
+                        expiry = db.session.execute(text('SELECT inspection_expires_on FROM trucks WHERE id=1')).scalar()
+                        self.assertEqual(expiry, '2026-02-28' if branch == 'c1d2e3f4a5b6' else '2028-02-29')
+                        self.assertEqual(db.session.execute(text('SELECT full_name FROM users WHERE id=1')).scalar(), 'Keep me')
+                        if branch == 'c1d2e3f4a5b6':
+                            self.assertEqual(tuple(db.session.execute(text('SELECT latitude, longitude FROM mobile_tracking_states')).one()),
+                                             (10.762622, 106.660172))
+                    finally:
+                        db.session.remove()
+                        db.engine.dispose()
 
 
 if __name__ == '__main__':
