@@ -112,6 +112,8 @@ class ManagerScopeTests(unittest.TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 for hidden in (b'TRUCK-B', b'PHOI-B', b'CUSTOMER-B', b'driver-b', b'UNASSIGNED'):
+                    if path == '/phoi/create' and hidden == b'driver-b':
+                        continue  # Trip-only substitute selection may include active borrowed drivers.
                     self.assertNotIn(hidden, response.data)
         api = self.client.get('/api/customers').get_json()
         self.assertEqual({c['id'] for c in api}, {self.ca.id, self.shared.id})

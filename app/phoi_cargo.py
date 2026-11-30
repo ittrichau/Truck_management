@@ -51,14 +51,14 @@ def sync_cargo_items(trip, raw_items, actor):
             raise ValueError('Dòng hàng ghép không thuộc chuyến này hoặc bị gửi trùng.')
         row = existing.get(identity)
         from app.access import permitted_customer_id
-        customer_id = permitted_customer_id(values.get('customer_id'), row.customer_id if row else None)
+        phoi = trip if isinstance(trip, Phoi) else trip.phoi
+        customer_id = permitted_customer_id(values.get('customer_id'), row.customer_id if row else None, phoi=phoi)
         if not customer_id:
             raise ValueError('Vui lòng chọn khách hàng cho từng dòng hàng ghép.')
         description = str(values.get('cargo_description') or '').strip()
         if not description or len(description) > 300:
             raise ValueError('Vui lòng nhập mô tả hàng ghép, tối đa 300 ký tự.')
         if row is None:
-            phoi = trip if isinstance(trip, Phoi) else trip.phoi
             row = PhoiCargoItem(phoi_id=phoi.id, return_trip_id=None if trip is phoi else trip.id,
                                manager_revenue_collected=Decimal('0'))
             db.session.add(row)

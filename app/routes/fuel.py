@@ -6,7 +6,7 @@ from app.phoi_attachments import save_phoi_attachment, delete_attachment_file, a
 from datetime import datetime, date, timedelta
 from decimal import Decimal, InvalidOperation
 
-from app.access import trucks_query, phois_query, fuel_query
+from app.access import trucks_query, phois_query, fuel_query, fuel_trucks_query
 
 bp = Blueprint('fuel', __name__)
 
@@ -75,7 +75,7 @@ def _parse_fuel_price(value):
 @bp.route('/fuel/create', methods=['GET', 'POST'])
 @login_required
 def create():
-    trucks = trucks_query().filter_by(is_active=True).all()
+    trucks = fuel_trucks_query().filter_by(is_active=True).all()
     allowed_statuses = ['draft', 'submitted']
     if current_user.is_admin():
         allowed_statuses.append('confirmed')
@@ -118,14 +118,13 @@ def create():
                 raise ValueError('Tổng tiền xăng vượt quá giới hạn cho phép.')
 
             truck_id = int(request.form.get('truck_id', 0))
-            if not trucks_query().filter_by(id=truck_id, is_active=True).first():
+            if not fuel_trucks_query().filter_by(id=truck_id, is_active=True).first():
                 raise ValueError('Xe không thuộc phạm vi được giao.')
 
             # Kiểm tra chạy giùm: tài xế đổ xăng cho xe không phải xe mặc định
             is_substitute = False
-            if current_user.is_driver() and current_user.current_truck_id:
-                if truck_id != current_user.current_truck_id:
-                    is_substitute = True
+            if current_user.is_driver():
+                is_substitute = truck_id != current_user.current_truck_id
 
             log = FuelLog(
                 truck_id=truck_id,

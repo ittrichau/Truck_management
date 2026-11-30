@@ -4,19 +4,15 @@
 {% block title %}Sửa: {{ phoi.phoi_number }}{% endblock %}
 {% block extra_head %}
 <script>
-async function onCustomerChange(select) {
-    const customerId = select.value;
-    if (!customerId) return;
-    try {
-        const resp = await fetch('/api/customers/' + customerId);
-        const data = await resp.json();
-        if (!document.getElementById('origin').value)
-            document.getElementById('origin').value = data.default_origin || '';
-        if (!document.getElementById('destination').value)
-            document.getElementById('destination').value = data.default_destination || '';
-        if (!document.getElementById('cargo_description').value)
-            document.getElementById('cargo_description').value = data.cargo_type || '';
-    } catch(e) { console.error(e); }
+function onCustomerChange(select) {
+    const customer = customers.find(item => String(item.id) === select.value);
+    if (!customer) return;
+    if (!document.getElementById('origin').value)
+        document.getElementById('origin').value = customer.origin || '';
+    if (!document.getElementById('destination').value)
+        document.getElementById('destination').value = customer.destination || '';
+    if (!document.getElementById('cargo_description').value)
+        document.getElementById('cargo_description').value = customer.cargo || '';
 }
 </script>
 {% endblock %}
@@ -90,23 +86,24 @@ async function onCustomerChange(select) {
         <span class="section-title"><i class="bi bi-truck"></i> Thông tin chuyến</span>
         <div class="card mb-3"><div class="card-body">
             <div class="form-check form-switch mb-3">
-                <input class="form-check-input" type="checkbox" id="substitute-mode" name="is_substitute" value="1" {% if phoi.is_substitute %}checked{% endif %}>
+                {% if assignment_locked %}<input type="hidden" name="is_substitute" value="1">{% endif %}
+                <input class="form-check-input" type="checkbox" id="substitute-mode" name="is_substitute" value="1" {% if phoi.is_substitute %}checked{% endif %} {% if assignment_locked %}disabled{% endif %}>
                 <label class="form-check-label" for="substitute-mode"><strong>Chạy giùm</strong></label>
-                <div class="form-text">Chỉ bật khi dùng cặp xe – tài xế khác với gán mặc định.</div>
+                <div class="form-text">{% if assignment_locked %}Bạn đang chạy giùm xe khác quản lý. Xe và tài xế do quản lý phân công.{% else %}Chỉ bật khi dùng cặp xe – tài xế khác với gán mặc định.{% endif %}</div>
             </div>
             {% if current_user.is_manager_or_admin() %}
             <div class="mb-2"><label class="form-label">Tài xế thực hiện *</label>
                 <select name="driver_id" id="driver_id" class="form-select" required>
                     {% for d in drivers %}
-                    <option value="{{ d.id }}" {% if phoi.driver_id == d.id %}selected{% endif %}>{{ d.full_name }} ({{ d.username }})</option>
+                    <option value="{{ d.id }}" {% if phoi.driver_id == d.id %}selected{% endif %}>{{ d.full_name }} ({{ d.username }}) — {{ d.manager.full_name if d.manager else 'Chưa phân công quản lý' }}</option>
                     {% endfor %}
                 </select>
                 <small id="driver-help" class="text-muted"></small>
             </div>
             {% endif %}
             <div class="mb-2"><label class="form-label">Xe *</label>
-                <input type="hidden" name="locked_truck_id" id="locked_truck_id" value="{{ current_user.current_truck_id or '' }}">
-                <select name="truck_id" id="truck_id" class="form-select" required>
+                <input type="hidden" name="locked_truck_id" id="locked_truck_id" value="{{ phoi.truck_id if assignment_locked else (current_user.current_truck_id or '') }}">
+                <select name="truck_id" id="truck_id" class="form-select" required {% if assignment_locked %}disabled{% endif %}>
                     {% for t in trucks %}
                     <option value="{{ t.id }}" {% if phoi.truck_id == t.id %}selected{% endif %}>{{ t.license_plate }}</option>
                     {% endfor %}
@@ -220,7 +217,8 @@ const defaultDriverByTruck = {
     {% endfor %}
 };
 const isManagerOrAdmin = {{ current_user.is_manager_or_admin()|tojson }};
-const defaultTruckId = '{{ current_user.current_truck_id or "" }}';
+const assignmentLocked = {{ assignment_locked|tojson }};
+const defaultTruckId = '{{ phoi.truck_id if assignment_locked else (current_user.current_truck_id or "") }}';
 
 function syncAssignmentControls() {
     const truckSelect = document.getElementById('truck_id');
@@ -240,12 +238,12 @@ function syncAssignmentControls() {
                 ? 'Tài xế mặc định của xe đã được chọn tự động.'
                 : 'Xe này chưa có tài xế mặc định; hãy bật chạy giùm để chọn tài xế.';
         } else {
-            driverHelp.textContent = 'Chọn tài xế thực hiện chuyến chạy giùm.';
+            driverHelp.textContent = 'Có thể chọn tài xế của quản lý khác; phơi vẫn thuộc quản lý của xe.';
         }
     } else {
-        truckSelect.disabled = !isSubstitute;
-        if (!isSubstitute && defaultTruckId) truckSelect.value = defaultTruckId;
-        document.getElementById('locked_truck_id').value = !isSubstitute ? defaultTruckId : '';
+        truckSelect.disabled = assignmentLocked || !isSubstitute;
+        if ((assignmentLocked || !isSubstitute) && defaultTruckId) truckSelect.value = defaultTruckId;
+        document.getElementById('locked_truck_id').value = assignmentLocked || !isSubstitute ? defaultTruckId : '';
     }
 }
 

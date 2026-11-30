@@ -2,6 +2,7 @@
 from flask import abort
 from flask_login import current_user
 from sqlalchemy import or_, select
+from sqlalchemy.orm import selectinload
 
 from app.models import Customer, FuelLog, Phoi, PhoiReturnTrip, PhoiCargoItem, Truck, User
 
@@ -38,6 +39,29 @@ def drivers_query(actor=None):
     query = User.query.filter_by(role='driver')
     owner = manager_id(actor)
     return query if actor.is_admin() else query.filter(User.manager_id == owner if owner else False)
+
+
+def substitute_drivers_query(actor=None):
+    """Staff may select an active driver for a trip without acquiring their account."""
+    actor = actor_or_current(actor)
+    query = User.query.filter_by(role='driver', is_active=True).options(selectinload(User.manager))
+    return query if actor.is_manager_or_admin() else query.filter(False)
+
+
+def is_cross_manager_substitute(actor, phoi):
+    return bool(phoi is not None and actor.is_driver() and phoi.is_substitute
+                and phoi.driver_id == actor.id and phoi.truck.manager_id != actor.manager_id)
+
+
+def fuel_trucks_query(actor=None):
+    """Extra driver access is limited to trucks on their in-progress substitute trips."""
+    actor = actor_or_current(actor)
+    if not actor.is_driver():
+        return trucks_query(actor)
+    assigned = phois_query(actor).filter(
+        Phoi.is_substitute.is_(True), Phoi.status.in_(('draft', 'submitted')),
+    ).with_entities(Phoi.truck_id)
+    return Truck.query.filter(or_(Truck.id.in_(truck_ids(actor)), Truck.id.in_(assigned)))
 
 
 def phois_query(actor=None):
@@ -88,7 +112,16 @@ def can_access_phoi(actor, phoi):
     )
 
 
-def permitted_customer_id(value, existing_id=None):
+def phoi_customers_query(phoi, actor=None):
+    """A borrowed driver uses the truck owner's catalog only inside the assigned trip."""
+    actor = actor_or_current(actor)
+    if is_cross_manager_substitute(actor, phoi):
+        owner = phoi.truck.manager_id
+        return Customer.query.filter(Customer.managers.any(User.id == owner) if owner else False)
+    return customers_query(actor)
+
+
+def permitted_customer_id(value, existing_id=None, phoi=None):
     if not value:
         return None
     try:
@@ -98,7 +131,7 @@ def permitted_customer_id(value, existing_id=None):
     # Historical customers can remain on their own trip after a transfer/revocation.
     if identity == existing_id:
         return identity
-    if not customers_query().filter_by(id=identity, is_active=True).first():
+    if not phoi_customers_query(phoi).filter_by(id=identity, is_active=True).first():
         raise ValueError('Khách hàng không thuộc phạm vi được giao.')
     return identity
 
@@ -120,5 +153,5 @@ def edit_customers_query(phoi):
     historical_ids = {phoi.customer_id} | {trip.customer_id for trip in phoi.return_trips.all()}
     historical_ids.update(row.customer_id for row in phoi.cargo_items.all())
     historical_ids.discard(None)
-    available = customers_query().filter_by(is_active=True).with_entities(Customer.id)
+    available = phoi_customers_query(phoi).filter_by(is_active=True).with_entities(Customer.id)
     return Customer.query.filter(or_(Customer.id.in_(available), Customer.id.in_(historical_ids)))

@@ -100,6 +100,8 @@ class AccountantRoleTests(unittest.TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 for hidden in (b'TRUCK-B', b'CUSTOMER-B', b'PHOI-B', b'driver-b'):
+                    if path == '/phoi/create' and hidden == b'driver-b':
+                        continue  # Borrowed-driver selection is allowed without account access.
                     self.assertNotIn(hidden, response.data)
         self.assertEqual({c['id'] for c in self.client.get('/api/customers').get_json()},
                          {self.ca.id, self.shared.id})

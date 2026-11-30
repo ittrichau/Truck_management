@@ -100,7 +100,7 @@ async function onCustomerChange(select) {
                     <select name="driver_id" id="driver_id" class="form-select" required disabled>
                         <option value="">-- Chọn xe để xác định tài xế --</option>
                         {% for d in drivers %}
-                        <option value="{{ d.id }}">{{ d.full_name }} ({{ d.username }})</option>
+                        <option value="{{ d.id }}">{{ d.full_name }} ({{ d.username }}) — {{ d.manager.full_name if d.manager else 'Chưa phân công quản lý' }}</option>
                         {% endfor %}
                     </select>
                     <small id="driver-help" class="text-muted">Tài xế được tự chọn theo xe mặc định.</small>
@@ -308,7 +308,7 @@ function syncAssignmentControls() {
                 ? 'Tài xế mặc định của xe đã được chọn tự động.'
                 : 'Xe này chưa có tài xế mặc định; hãy bật chạy giùm để chọn tài xế.';
         } else {
-            driverHelp.textContent = 'Chọn tài xế thực hiện chuyến chạy giùm.';
+            driverHelp.textContent = 'Có thể chọn tài xế của quản lý khác; phơi vẫn thuộc quản lý của xe.';
         }
     } else {
         truckSelect.disabled = !isSubstitute;

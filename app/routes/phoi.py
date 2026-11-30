@@ -12,7 +12,8 @@ from datetime import datetime, date
 from decimal import Decimal, InvalidOperation
 
 from app.access import (trucks_query, drivers_query, customers_query, phois_query,
-                        fuel_query, can_access_phoi, permitted_customer_id, require_driver_truck, edit_customers_query)
+                        fuel_query, can_access_phoi, permitted_customer_id, require_driver_truck, edit_customers_query,
+                        substitute_drivers_query, is_cross_manager_substitute)
 
 bp = Blueprint('phoi', __name__)
 
@@ -197,24 +198,35 @@ def _record_km_start_warning(phoi, baseline_km, entered_km):
         status_code=200,
     ))
 
-def _active_phoi_options():
+def _active_phoi_options(phoi=None):
     """Return active trucks, drivers, and each truck's default driver."""
     trucks = trucks_query().filter_by(is_active=True).order_by(Truck.license_plate).all()
-    drivers = drivers_query().filter_by(is_active=True).order_by(User.full_name).all()
+    if is_cross_manager_substitute(current_user, phoi):
+        trucks = [phoi.truck] if phoi.truck.is_active else []
+    drivers = (substitute_drivers_query() if current_user.is_manager_or_admin()
+               else drivers_query().filter_by(is_active=True)).order_by(User.full_name).all()
+    truck_ids = {truck.id for truck in trucks}
     driver_by_truck_id = {
         driver.current_truck_id: driver
         for driver in drivers
-        if driver.current_truck_id
+        if driver.current_truck_id in truck_ids
     }
     return trucks, drivers, driver_by_truck_id
 
 
-def _selected_driver_and_truck():
+def _selected_driver_and_truck(phoi=None):
     """Validate and resolve the driver/truck pair from the phơi form."""
     is_substitute = request.form.get('is_substitute') == '1'
     truck_id = request.form.get('truck_id', type=int) or request.form.get('locked_truck_id', type=int)
     if not truck_id:
         raise ValueError('Vui lòng chọn xe.')
+
+    if is_cross_manager_substitute(current_user, phoi):
+        if truck_id != phoi.truck_id or not is_substitute:
+            raise ValueError('Tài xế không được đổi xe hoặc tắt chạy giùm trên phơi được giao khác quản lý.')
+        if not phoi.truck.is_active:
+            raise ValueError('Xe được chọn đã ngừng hoạt động.')
+        return current_user, phoi.truck, True
 
     truck = trucks_query().filter_by(id=truck_id, is_active=True).first()
     if not truck:
@@ -237,10 +249,9 @@ def _selected_driver_and_truck():
         driver_id = request.form.get('driver_id', type=int)
         if not driver_id:
             raise ValueError('Vui lòng chọn tài xế chạy giùm.')
-        driver = drivers_query().filter_by(id=driver_id, is_active=True).first()
+        driver = substitute_drivers_query().filter_by(id=driver_id).first()
         if not driver:
             raise ValueError('Tài xế được chọn không tồn tại hoặc đã ngừng hoạt động.')
-        require_driver_truck(driver, truck)
         return driver, truck, True
 
     driver = drivers_query().filter_by(current_truck_id=truck.id, is_active=True).first()
@@ -343,7 +354,7 @@ def _sync_return_trips(phoi):
         ):
             raise ValueError('Chuyến về không hợp lệ hoặc bị gửi trùng.')
         trip = existing_trips.get(submitted_trip_id)
-        selected_customer_id = permitted_customer_id(customer_id, trip.customer_id if trip else None)
+        selected_customer_id = permitted_customer_id(customer_id, trip.customer_id if trip else None, phoi=phoi)
         if trip:
             retained_trip_ids.add(trip.id)
         else:
@@ -425,7 +436,13 @@ def index():
 
     phois = query.order_by(Phoi.created_at.desc()).paginate(page=page, per_page=20, error_out=False)
     trucks = trucks_query().order_by(Truck.license_plate).all()
-    drivers = drivers_query().order_by(User.full_name).all() if current_user.is_manager_or_admin() else []
+    drivers = []
+    if current_user.is_manager_or_admin():
+        owned_driver_ids = drivers_query().with_entities(User.id)
+        trip_driver_ids = phois_query().with_entities(Phoi.driver_id)
+        drivers = User.query.filter(User.role == 'driver', or_(
+            User.id.in_(owned_driver_ids), User.id.in_(trip_driver_ids),
+        )).order_by(User.full_name).all()
 
     balances = {}
     for p in phois.items:
@@ -734,20 +751,22 @@ def edit(id):
         flash('Tài xế chỉ có thể sửa phơi đang thực hiện; phơi đã xác nhận không thể chỉnh sửa.', 'warning')
         return redirect(url_for('phoi.detail', id=id))
 
-    trucks, drivers, driver_by_truck_id = _active_phoi_options()
+    trucks, drivers, driver_by_truck_id = _active_phoi_options(phoi)
     customers = edit_customers_query(phoi).order_by(Customer.name).all()
 
     if request.method == 'POST':
         saved_keys = []
         try:
             old_truck = phoi.truck
-            driver, truck, is_substitute = _selected_driver_and_truck()
+            driver, truck, is_substitute = _selected_driver_and_truck(phoi)
+            if any(log.truck_id != truck.id for log in phoi.fuel_logs):
+                raise ValueError('Phơi đã gắn đổ xăng; không thể đổi sang xe khác.')
             _ensure_truck_has_no_other_active_phoi(truck.id, excluded_phoi_id=phoi.id)
             phoi.driver_id = driver.id
             phoi.truck_id = truck.id
             phoi.is_substitute = is_substitute
             phoi.customer_id = permitted_customer_id(
-                request.form.get('customer_id'), phoi.customer_id)
+                request.form.get('customer_id'), phoi.customer_id, phoi=phoi)
 
             dep = request.form.get('departure_date', '')
             ret = request.form.get('return_date', '')
@@ -873,6 +892,7 @@ def edit(id):
         'phoi/edit.html',
         unallocated_fuel_logs=_unallocated_fuel_logs(phoi.truck_id) if current_user.is_manager_or_admin() else [],
         phoi=phoi,
+        assignment_locked=is_cross_manager_substitute(current_user, phoi),
         trucks=trucks,
         customers=customers,
         drivers=drivers,
