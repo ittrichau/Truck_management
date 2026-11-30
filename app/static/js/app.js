@@ -60,10 +60,11 @@ function setRequiredFieldInvalidState(field, isInvalid) {
     if (field._flatpickr?.altInput) {
         field._flatpickr.altInput.classList.toggle('is-invalid', isInvalid);
     }
+    field._searchableSelect?.sync();
 }
 
 function focusRequiredField(field) {
-    const target = field._flatpickr?.altInput || field;
+    const target = field._searchableSelect?.input || field._flatpickr?.altInput || field;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target.focus({ preventScroll: true });
 }
