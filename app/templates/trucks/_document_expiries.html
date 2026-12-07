@@ -2,7 +2,8 @@
 {% for field, column, label, days_method in (
     ('inspection_expiry_date', 'inspection_expires_on', 'đăng kiểm', 'inspection_days_until_expiry'),
     ('permit_expiry_date', 'permit_expires_on', 'phù hiệu', 'permit_days_until_expiry'),
-    ('insurance_expiry_date', 'insurance_expiry_date', 'bảo hiểm', 'insurance_days_until_expiry')
+    ('body_insurance_expiry_date', 'body_insurance_expiry_date', 'bảo hiểm thân xe', 'body_insurance_days_until_expiry'),
+    ('insurance_expiry_date', 'insurance_expiry_date', 'bảo hiểm nhân sự', 'insurance_days_until_expiry')
 ) %}
 {% set expiry = truck|attr(column) if truck is defined else none %}
 <div class="mb-3">

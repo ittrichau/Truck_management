@@ -33,13 +33,14 @@ class TruckDocumentExpiryTests(unittest.TestCase):
         form = self.edit_form(); form.update(values)
         return self.client.post(f'/trucks/{self.truck.id}/edit', data=form)
 
-    def test_create_and_edit_forms_have_only_three_direct_date_inputs(self):
+    def test_create_and_edit_forms_have_four_direct_date_inputs(self):
         for path in ('/trucks/create', f'/trucks/{self.truck.id}/edit'):
             with self.subTest(path=path):
                 response = self.client.get(path); self.assertEqual(response.status_code, 200)
                 fields = DateFields(response.get_data(as_text=True)).inputs
                 dates = {name for name, attrs in fields.items() if attrs.get('type') == 'date'}
-                self.assertEqual(dates, {'inspection_expiry_date', 'permit_expiry_date', 'insurance_expiry_date'})
+                self.assertEqual(dates, {'inspection_expiry_date', 'permit_expiry_date',
+                                         'insurance_expiry_date', 'body_insurance_expiry_date'})
                 self.assertTrue({'inspection_date', 'inspection_expiry_months', 'permit_date', 'permit_expiry_months'}.isdisjoint(fields))
                 if '/edit' in path:
                     self.assertEqual(fields['inspection_expiry_date']['value'], '2027-04-01')

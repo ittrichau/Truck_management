@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Xe tải{% endblock %}
 {% from 'trucks/_expiry_badge.html' import expiry_badge %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/trucks.css') }}">
+{% endblock %}
 {% block content %}
 <div class="mb-2">
     <h5 class="mb-0"><i class="bi bi-truck"></i> Danh sách xe</h5>
@@ -9,19 +12,20 @@
     <div style="width:240px">
         <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="🔍 Tìm biển số..." oninput="filterTable()">
     </div>
-    <a href="{{ url_for('trucks.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Thêm xe</a>
+    <a href="{{ url_for('trucks.create') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-1 flex-shrink-0 text-nowrap"><i class="bi bi-plus-lg"></i> <span>Thêm xe</span></a>
 </div>
 
-<div class="table-container" style="overflow-x: auto;">
-    <table class="table table-hover align-middle bg-white rounded-3 overflow-hidden shadow-sm" id="truckTable">
+<div class="table-container truck-list-scroll rounded-3 shadow-sm" role="region" aria-label="Danh sách xe" tabindex="0">
+    <table class="table table-hover align-middle bg-white" id="truckTable">
         <thead class="table-light">
             <tr>
-                <th>Biển số</th>
-                <th>Tài xế</th>
-                <th class="text-center">Hết hạn đăng kiểm</th>
-                <th class="text-center">Hết hạn phù hiệu</th>
-                <th class="text-center">Hết hạn bảo hiểm</th>
-                <th style="width:90px"></th>
+                <th scope="col">Biển số</th>
+                <th scope="col">Tài xế</th>
+                <th scope="col" class="text-center">Hết hạn đăng kiểm</th>
+                <th scope="col" class="text-center">Hết hạn phù hiệu</th>
+                <th scope="col" class="text-center">Hết hạn bảo hiểm thân xe</th>
+                <th scope="col" class="text-center">Hết hạn bảo hiểm nhân sự</th>
+                <th scope="col" style="width:90px"></th>
             </tr>
         </thead>
         <tbody>
@@ -41,7 +45,7 @@
                     <span class="text-muted">Chưa gán</span>
                     {% endif %}
                 </td>
-                {% for expiry in (truck.inspection_expiry_date(), truck.permit_expiry_date(), truck.insurance_expiry_date) %}
+                {% for expiry in (truck.inspection_expiry_date(), truck.permit_expiry_date(), truck.body_insurance_expiry_date, truck.insurance_expiry_date) %}
                 <td class="text-center">
                     {% if expiry %}
                         <small class="text-nowrap">{{ expiry.strftime('%d/%m/%Y') }}</small>
@@ -62,7 +66,7 @@
                 </td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="text-center text-muted py-4">Chưa có xe nào.</td></tr>
+            <tr><td colspan="7" class="text-center text-muted py-4">Chưa có xe nào.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -75,7 +79,7 @@ function filterTable() {
     const table = document.getElementById('truckTable');
     const rows = table.querySelectorAll('tbody tr');
     rows.forEach(row => {
-        if (row.querySelectorAll('td').length < 6) return;
+        if (row.querySelectorAll('td').length < 7) return;
         const plate = row.cells[0].textContent.toLowerCase();
         row.style.display = (!filter || plate.includes(filter)) ? '' : 'none';
     });

@@ -1,0 +1,28 @@
+.truck-list-scroll {
+    max-height: max(180px, calc(100vh - 240px));
+    max-height: max(180px, calc(100dvh - 240px));
+    overflow: auto;
+}
+
+.truck-list-scroll .table {
+    min-width: 900px;
+}
+
+.truck-list-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: #f8f9fa;
+    box-shadow: inset 0 -1px #dee2e6;
+}
+
+@media print {
+    .truck-list-scroll {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .truck-list-scroll thead th {
+        position: static;
+    }
+}

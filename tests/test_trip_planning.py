@@ -481,11 +481,13 @@ class TripPlanningMigrationTests(unittest.TestCase):
         db.session.remove()
         downgrade(directory=MIGRATIONS, revision='c7e8f901a2b3')
         self.assertNotIn('trip_plans', inspect(db.engine).get_table_names())
-        self.assertEqual(db.session.get(Truck, 1).manager_id, 1)
+        # The current Truck model includes columns added after this old revision.
+        with db.engine.connect() as connection:
+            self.assertEqual(connection.execute(text('SELECT manager_id FROM trucks WHERE id=1')).scalar_one(), 1)
         upgrade(directory=MIGRATIONS)
         config = Config()
         config.set_main_option('script_location', MIGRATIONS)
-        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['f1a2b3c4d5e6'])
+        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['a2b3c4d5e6f7'])
 
     def test_migration_refuses_to_discard_saved_plans(self):
         db.session.remove()

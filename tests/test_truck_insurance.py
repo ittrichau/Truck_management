@@ -108,12 +108,12 @@ class TruckInsuranceTests(unittest.TestCase):
                 response = self.client.post('/trucks/create', data={
                     'license_plate': 'INVALID', 'insurance_expiry_date': value,
                 })
-                self.assertIn('Ngày hết hạn bảo hiểm không hợp lệ.', response.get_data(as_text=True))
+                self.assertIn('Ngày hết hạn bảo hiểm nhân sự không hợp lệ.', response.get_data(as_text=True))
                 self.assertIsNone(Truck.query.filter_by(license_plate='INVALID').first())
                 form = self.edit_form()
                 form.update(insurance_expiry_date=value, license_plate='CHANGED')
                 response = self.client.post(f'/trucks/{self.truck.id}/edit', data=form)
-                self.assertIn('Ngày hết hạn bảo hiểm không hợp lệ.', response.get_data(as_text=True))
+                self.assertIn('Ngày hết hạn bảo hiểm nhân sự không hợp lệ.', response.get_data(as_text=True))
                 db.session.expire_all()
                 self.assertEqual(self.truck.license_plate, 'INS-001')
                 self.assertEqual(self.truck.insurance_expiry_date, date(2027, 3, 20))
@@ -178,7 +178,7 @@ class TruckInsuranceTests(unittest.TestCase):
         upgrade(directory=MIGRATIONS)
         config = Config()
         config.set_main_option('script_location', MIGRATIONS)
-        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['f1a2b3c4d5e6'])
+        self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ['a2b3c4d5e6f7'])
 
 
 if __name__ == '__main__':

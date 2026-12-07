@@ -182,7 +182,9 @@ class Truck(db.Model):
     permit_expiry_months = db.Column(db.Integer, nullable=True, default=12, comment='Hạn phù hiệu (tháng)')
     inspection_expires_on = db.Column(db.Date, nullable=True, comment='Ngày hết hạn đăng kiểm nhập trực tiếp')
     permit_expires_on = db.Column(db.Date, nullable=True, comment='Ngày hết hạn phù hiệu nhập trực tiếp')
+    # Existing insurance dates belong to personnel insurance; keep the stored column.
     insurance_expiry_date = db.Column(db.Date, nullable=True, comment='Ngày hết hạn bảo hiểm')
+    body_insurance_expiry_date = db.Column(db.Date, nullable=True, comment='Ngày hết hạn bảo hiểm thân xe')
     
     # Notification tracking (cách 2 ngày nhắc lại)
     last_inspection_notified_at = db.Column(db.DateTime, nullable=True, comment='Lần cuối thông báo đăng kiểm sắp hết hạn')
@@ -223,10 +225,24 @@ class Truck(db.Model):
         return (expiry - date.today()).days
 
     def insurance_days_until_expiry(self):
-        """Days until the entered insurance expiry date; None when unknown."""
+        """Days until personnel insurance expires; None when unknown."""
         if not self.insurance_expiry_date:
             return None
         return (self.insurance_expiry_date - date.today()).days
+
+    def body_insurance_days_until_expiry(self):
+        """Days until body insurance expires; None when unknown."""
+        if not self.body_insurance_expiry_date:
+            return None
+        return (self.body_insurance_expiry_date - date.today()).days
+
+    def has_expired_documents(self, today=None):
+        """Include today's expiries, matching the red badges in the truck list."""
+        today = today or date.today()
+        return any(expiry is not None and expiry <= today for expiry in (
+            self.inspection_expiry_date(), self.permit_expiry_date(),
+            self.body_insurance_expiry_date, self.insurance_expiry_date,
+        ))
 
     def inspection_should_notify(self):
         """Check if should notify about inspection expiry (within 15 days + every 2 days)."""
