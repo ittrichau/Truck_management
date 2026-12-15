@@ -127,6 +127,7 @@ def index():
     )
 
 
+@bp.route('/debts/customer/<int:customer_id>/print', endpoint='customer_print')
 @bp.route('/debts/customer/<int:customer_id>')
 @login_required
 def customer_detail(customer_id):
@@ -136,7 +137,8 @@ def customer_detail(customer_id):
         return redirect(url_for('phoi.index'))
 
     customer = customers_query(include_history=True).filter_by(id=customer_id).first_or_404()
-    show_all = request.args.get('all') == '1'
+    print_view = request.endpoint == 'debts.customer_print'
+    show_all = print_view or request.args.get('all') == '1'
     filter_truck_id = request.args.get('truck_id', type=int)
     payment_status = request.args.get('payment_status', 'unpaid')
     start_date = request.args.get('start_date', '').strip()
@@ -238,7 +240,7 @@ def customer_detail(customer_id):
     trucks = trucks_query().order_by(Truck.license_plate).all()
 
     return render_template(
-        'debts/customer_detail.html',
+        'debts/customer_print.html' if print_view else 'debts/customer_detail.html',
         customer=customer,
         rows=displayed_rows,
         total_outstanding=total_outstanding,

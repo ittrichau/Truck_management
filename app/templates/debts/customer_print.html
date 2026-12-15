@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đối chiếu công nợ - {{ customer.name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/debt_print.css') }}">
+</head>
+<body>
+    <div class="print-controls">
+        <a href="{{ url_for('debts.customer_detail', customer_id=customer.id, truck_id=filter_truck_id or '', start_date=start_date, end_date=end_date, payment_status=payment_status) }}">Quay lại công nợ</a>
+        <button type="button" onclick="window.print()">In / Lưu PDF</button>
+        <p>Để gửi khách hàng: chọn “Lưu dưới dạng PDF” trong hộp thoại in. Giấy A4 ngang, tắt đầu trang và chân trang của trình duyệt.</p>
+    </div>
+    {% macro money(value) -%}
+        {{ ('{:,.2f}'.format(value) if value % 1 else '{:,.0f}'.format(value)) }}
+    {%- endmacro %}
+    <main>
+        <h1>BẢNG ĐỐI CHIẾU CÔNG NỢ</h1>
+        <p><strong>Khách hàng:</strong> {{ customer.name }}</p>
+        {% if current_user.can_view_customer_phone() and customer.contact_phone %}
+        <p><strong>Điện thoại:</strong> {{ customer.contact_phone }}</p>
+        {% endif %}
+        <p><strong>Thời gian chuyến:</strong> {{ start_date or 'Từ đầu' }} — {{ end_date or 'Đến nay' }}
+            · <strong>Xe:</strong> {% if filter_truck_id %}{% for truck in trucks if truck.id == filter_truck_id %}{{ truck.license_plate }}{% else %}Không có xe phù hợp{% endfor %}{% else %}Tất cả xe{% endif %}
+            · <strong>Thanh toán:</strong> {{ 'Còn nợ' if payment_status == 'unpaid' else ('Đã thanh toán' if payment_status == 'paid' else 'Tất cả') }}</p>
+        <p class="scope-note">Gồm {{ total_count }} dòng cước từ các phơi đã xác nhận, theo bộ lọc trên. Đơn vị tiền: VNĐ. Số tấn chỉ cộng các dòng tính theo tấn.</p>
+        {% set tons = namespace(total=0, missing=0) %}
+        <div class="table-wrap">
+            <table>
+                <colgroup>
+                    <col style="width: 3%"><col style="width: 8%"><col style="width: 13%">
+                    <col style="width: 22%"><col style="width: 7%"><col style="width: 11%">
+                    <col style="width: 12%"><col style="width: 12%"><col style="width: 12%">
+                </colgroup>
+                <thead>
+                    <tr><th>STT</th><th>Ngày</th><th>Số xe / Phơi</th><th>Tuyến / Hàng hóa</th><th>Số tấn</th><th>Đơn giá/tấn</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    {% set target = row.cargo_item or row.return_trip or row.phoi %}
+                    {% set trip = row.return_trip or row.phoi %}
+                    <tr data-debt-row>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ row.date.strftime('%d/%m/%Y') if row.date else '—' }}</td>
+                        <td><strong>{{ row.truck_number }}</strong><br>{{ row.phoi.phoi_number }}<br>{{ 'Về #' ~ row.return_trip.trip_order if row.return_trip else 'Chuyến đi' }}{% if row.cargo_item %} · Hàng ghép{% endif %}</td>
+                        <td>{{ trip.origin }} → {{ trip.destination }}<br>{{ target.cargo_description or '—' }}<br><small>{{ 'Theo tấn' if target.payment_method == 'per_ton' else 'Bao chuyến' }}</small></td>
+                        <td class="number">
+                            {% if target.payment_method == 'per_ton' %}
+                                {% if target.cargo_weight_tons is not none %}
+                                    {{ '{:.3f}'.format(target.cargo_weight_tons) }}
+                                    {% set tons.total = tons.total + target.cargo_weight_tons %}
+                                {% else %}
+                                    Chưa có
+                                    {% set tons.missing = tons.missing + 1 %}
+                                {% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td class="number">{% if target.payment_method == 'per_ton' %}{{ money(target.price_per_ton) if target.price_per_ton is not none else 'Chưa có' }}{% else %}—{% endif %}</td>
+                        <td class="number">{{ money(row.revenue_full) }}</td>
+                        <td class="number">{{ money(row.revenue_collected) }}</td>
+                        <td class="number">{{ money(row.outstanding) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="empty">Không có chuyến nào khớp với bộ lọc.</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tbody class="totals">
+                    <tr><th colspan="4">Tổng cộng · {{ total_count }} dòng cước</th><td class="number">{{ '{:.3f}'.format(tons.total) }}</td><td></td><td class="number">{{ money(total_revenue_full) }}</td><td class="number">{{ money(total_revenue_collected) }}</td><td class="number">{{ money(total_outstanding) }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+        {% if tons.missing %}<p>Lưu ý: {{ tons.missing }} dòng tính theo tấn chưa có khối lượng; tổng số tấn chưa bao gồm các dòng này.</p>{% endif %}
+        <p class="balance"><strong>Còn phải thanh toán theo bộ lọc: {{ money(total_outstanding) }} VNĐ</strong></p>
+        <div class="signatures">
+            <div><strong>ĐẠI DIỆN KHÁCH HÀNG</strong><p>(Ký, ghi rõ họ tên)</p></div>
+            <div><strong>ĐẠI DIỆN VẬN CHUYỂN</strong><p>(Ký, ghi rõ họ tên)</p></div>
+        </div>
+    </main>
+</body>
+</html>

@@ -2,12 +2,15 @@
 {% block title %}Công nợ – {{ customer.name }}{% endblock %}
 {% block content %}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
     <a href="{{ url_for('debts.index') }}" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left"></i> Quay lại
     </a>
     <h5 class="mb-0"><i class="bi bi-person-lines-fill"></i> {{ customer.name }}</h5>
-    <div></div>
+    <a href="{{ url_for('debts.customer_print', customer_id=customer.id, truck_id=filter_truck_id or '', start_date=start_date, end_date=end_date, payment_status=payment_status) }}"
+       class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+        <i class="bi bi-printer"></i> In / Lưu PDF
+    </a>
 </div>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -152,6 +155,7 @@
                 <tr>
                     <th>Số xe</th>
                     <th>Ngày</th>
+                    <th class="text-end text-nowrap">Số tấn</th>
                     <th class="text-end text-nowrap">Giá chở/tấn</th>
                     <th>Ảnh phiếu cân</th>
                     <th class="text-end">Phải thu</th>
@@ -178,6 +182,7 @@
                             —
                         {% endif %}
                     </td>
+                    <td class="text-end text-nowrap">{% if target.payment_method == 'per_ton' %}{% if target.cargo_weight_tons is not none %}{{ "{:.3f}".format(target.cargo_weight_tons) }}{% else %}<small class="text-muted">Chưa có số tấn</small>{% endif %}{% else %}<small class="text-muted">Bao chuyến</small>{% endif %}</td>
                     <td class="text-end text-nowrap">{% if target.payment_method == 'per_ton' and target.price_per_ton is not none %}{{ "{:,.0f}".format(target.price_per_ton) }} đ{% endif %}</td>
                     <td>
                         <div class="d-flex flex-wrap gap-1" style="min-width: 80px;">
