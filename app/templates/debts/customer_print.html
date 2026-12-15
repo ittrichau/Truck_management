@@ -9,6 +9,18 @@
 <body>
     <div class="print-controls">
         <a href="{{ url_for('debts.customer_detail', customer_id=customer.id, truck_id=filter_truck_id or '', start_date=start_date, end_date=end_date, payment_status=payment_status) }}">Quay lại công nợ</a>
+        <form method="GET" action="{{ url_for('debts.customer_print', customer_id=customer.id) }}">
+            <input type="hidden" name="truck_id" value="{{ filter_truck_id or '' }}">
+            <input type="hidden" name="start_date" value="{{ start_date }}">
+            <input type="hidden" name="end_date" value="{{ end_date }}">
+            <label for="print-payment-status">Phạm vi in</label>
+            <select id="print-payment-status" name="payment_status" onchange="this.form.requestSubmit()">
+                <option value="unpaid" {% if payment_status == 'unpaid' %}selected{% endif %}>Chỉ các chuyến còn nợ</option>
+                <option value="all" {% if payment_status not in ('unpaid', 'paid') %}selected{% endif %}>Tất cả các chuyến</option>
+                {% if payment_status == 'paid' %}<option value="paid" selected>Đã thanh toán (bộ lọc hiện tại)</option>{% endif %}
+            </select>
+            <button type="submit">Xem bản in</button>
+        </form>
         <button type="button" onclick="window.print()">In / Lưu PDF</button>
         <p>Để gửi khách hàng: chọn “Lưu dưới dạng PDF” trong hộp thoại in. Giấy A4 ngang, tắt đầu trang và chân trang của trình duyệt.</p>
     </div>
@@ -24,7 +36,7 @@
         <p><strong>Thời gian chuyến:</strong> {{ start_date or 'Từ đầu' }} — {{ end_date or 'Đến nay' }}
             · <strong>Xe:</strong> {% if filter_truck_id %}{% for truck in trucks if truck.id == filter_truck_id %}{{ truck.license_plate }}{% else %}Không có xe phù hợp{% endfor %}{% else %}Tất cả xe{% endif %}
             · <strong>Thanh toán:</strong> {{ 'Còn nợ' if payment_status == 'unpaid' else ('Đã thanh toán' if payment_status == 'paid' else 'Tất cả') }}</p>
-        <p class="scope-note">Gồm {{ total_count }} dòng cước từ các phơi đã xác nhận, theo bộ lọc trên. Đơn vị tiền: VNĐ. Số tấn chỉ cộng các dòng tính theo tấn.</p>
+        <p class="scope-note">Gồm {{ total_count }} dòng cước từ các chuyến đã xác nhận, theo bộ lọc trên. Đơn vị tiền: VNĐ. Khối lượng: tấn.</p>
         {% set tons = namespace(total=0, missing=0) %}
         <div class="table-wrap">
             <table>
@@ -34,7 +46,7 @@
                     <col style="width: 12%"><col style="width: 12%"><col style="width: 12%">
                 </colgroup>
                 <thead>
-                    <tr><th>STT</th><th>Ngày</th><th>Số xe / Phơi</th><th>Tuyến / Hàng hóa</th><th>Số tấn</th><th>Đơn giá/tấn</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th></tr>
+                    <tr><th>STT</th><th>Ngày</th><th>Số xe</th><th>Tuyến / Hàng hóa</th><th>Số tấn</th><th>Đơn giá/tấn</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th></tr>
                 </thead>
                 <tbody>
                     {% for row in rows %}
@@ -43,8 +55,8 @@
                     <tr data-debt-row>
                         <td>{{ loop.index }}</td>
                         <td>{{ row.date.strftime('%d/%m/%Y') if row.date else '—' }}</td>
-                        <td><strong>{{ row.truck_number }}</strong><br>{{ row.phoi.phoi_number }}<br>{{ 'Về #' ~ row.return_trip.trip_order if row.return_trip else 'Chuyến đi' }}{% if row.cargo_item %} · Hàng ghép{% endif %}</td>
-                        <td>{{ trip.origin }} → {{ trip.destination }}<br>{{ target.cargo_description or '—' }}<br><small>{{ 'Theo tấn' if target.payment_method == 'per_ton' else 'Bao chuyến' }}</small></td>
+                        <td><strong>{{ row.truck_number }}</strong></td>
+                        <td>{{ trip.origin }} → {{ trip.destination }}<br>{{ target.cargo_description or '—' }}</td>
                         <td class="number">
                             {% if target.payment_method == 'per_ton' %}
                                 {% if target.cargo_weight_tons is not none %}
@@ -70,7 +82,7 @@
                 </tbody>
             </table>
         </div>
-        {% if tons.missing %}<p>Lưu ý: {{ tons.missing }} dòng tính theo tấn chưa có khối lượng; tổng số tấn chưa bao gồm các dòng này.</p>{% endif %}
+        {% if tons.missing %}<p>Lưu ý: {{ tons.missing }} dòng chưa có khối lượng; tổng số tấn chưa bao gồm các dòng này.</p>{% endif %}
         <p class="balance"><strong>Còn phải thanh toán theo bộ lọc: {{ money(total_outstanding) }} VNĐ</strong></p>
         <div class="signatures">
             <div><strong>ĐẠI DIỆN KHÁCH HÀNG</strong><p>(Ký, ghi rõ họ tên)</p></div>
