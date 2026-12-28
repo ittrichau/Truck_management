@@ -33,7 +33,8 @@
         {% if current_user.can_view_customer_phone() and customer.contact_phone %}
         <p><strong>Điện thoại:</strong> {{ customer.contact_phone }}</p>
         {% endif %}
-        <p><strong>Thời gian chuyến:</strong> {{ start_date or 'Từ đầu' }} — {{ end_date or 'Đến nay' }}
+        {% set trip_dates = rows | map(attribute='date') | select | list %}
+        <p><strong>Thời gian chuyến:</strong> {% if trip_dates %}{{ (trip_dates | min).strftime('%d/%m/%Y') }} — {{ (trip_dates | max).strftime('%d/%m/%Y') }}{% else %}Không có chuyến{% endif %}
             · <strong>Xe:</strong> {% if filter_truck_id %}{% for truck in trucks if truck.id == filter_truck_id %}{{ truck.license_plate }}{% else %}Không có xe phù hợp{% endfor %}{% else %}Tất cả xe{% endif %}
             · <strong>Thanh toán:</strong> {{ 'Còn nợ' if payment_status == 'unpaid' else ('Đã thanh toán' if payment_status == 'paid' else 'Tất cả') }}</p>
         <p class="scope-note">Gồm {{ total_count }} dòng cước từ các chuyến đã xác nhận, theo bộ lọc trên. Đơn vị tiền: VNĐ. Khối lượng: tấn.</p>
