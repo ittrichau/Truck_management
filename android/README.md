@@ -42,7 +42,10 @@ Cài JDK 17 và Android SDK từ nguồn chính thức, với `platforms;android
 ```
 
 Nếu dùng SDK đã chuẩn bị trong workspace `.android-tools/sdk`, có thể bỏ
-`-SdkRoot`. Script biên dịch Java, đóng gói resource/DEX bằng SDK chính thức,
+`-SdkRoot`. Thư mục `.android-tools/` chỉ dành cho máy local, được `.gitignore`
+bỏ qua và không nằm trong Git; máy khác tự cài JDK 17 + Android SDK chính thức
+(`platforms;android-35`, `build-tools;35.0.0`) hoặc chuẩn bị lại
+`.android-tools/sdk`. Script biên dịch Java, đóng gói resource/DEX bằng SDK chính thức,
 ký APK thử bằng khóa tại `android/.build-home/test-signing.jks`, xác minh chữ ký
 v2/v3 và zip alignment trước khi cập nhật file tải trên web. Không cần tải
 Gradle hoặc thư viện app bổ sung để dùng script này.
