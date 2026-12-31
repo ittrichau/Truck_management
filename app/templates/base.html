@@ -237,6 +237,7 @@
             {% endif %}
             {% if current_user.is_admin() %}
             <li class="nav-item"><a class="nav-link" href="{{ url_for('management.index') }}"><i class="bi bi-shield-lock"></i> Phân quyền</a></li>
+            <li class="nav-item"><a class="nav-link{% if request.blueprint == 'backups' %} active{% endif %}" href="{{ url_for('backups.index') }}"><i class="bi bi-database"></i> Backup</a></li>
             {% endif %}
           </ul>
           <ul class="navbar-nav">
@@ -360,6 +361,7 @@
           {% endif %}
           {% if current_user.is_admin() %}
           <a href="{{ url_for('management.index') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-shield-lock me-2 text-primary"></i> Phân quyền quản lý</a>
+          <a href="{{ url_for('backups.index') }}" class="list-group-item list-group-item-action py-3"><i class="bi bi-database me-2 text-primary"></i> Backup / Khôi phục</a>
           {% endif %}
           <a href="{{ url_for('debts.index') }}" class="list-group-item list-group-item-action py-3">
             <i class="bi bi-cash-stack me-2 text-primary"></i> Công nợ

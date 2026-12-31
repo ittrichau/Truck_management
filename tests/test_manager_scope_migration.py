@@ -57,9 +57,12 @@ class ScopeMigrationTests(unittest.TestCase):
                 conn.execute(text('CREATE TABLE records (amount NUMERIC)'))
                 conn.execute(text('INSERT INTO records VALUES (350000)'))
             backup = backup_database(engine, Path(directory) / 'backups')
-            with sqlite3.connect(backup) as restored:
+            restored = sqlite3.connect(backup)
+            try:
                 self.assertEqual(restored.execute('SELECT amount FROM records').fetchone()[0], 350000)
                 self.assertEqual(restored.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+            finally:
+                restored.close()
             engine.dispose()
 
     def test_missing_postgres_backup_tool_blocks_deployment(self):
@@ -84,7 +87,8 @@ class ScopeMigrationTests(unittest.TestCase):
                 kwargs['stdout'].write(b'archive-fixture')
         with TemporaryDirectory() as directory, patch('deploy.backup_database.shutil.which', return_value='/bin/pg_dump'), patch('deploy.backup_database.subprocess.run', side_effect=run) as calls:
             backup = backup_database(engine, directory)
-            self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+            if os.name == 'posix':
+                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
             self.assertEqual(calls.call_count, 2)
 
 

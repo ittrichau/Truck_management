@@ -129,18 +129,33 @@ docker compose logs --tail=100 web
 
 Entrypoint tự chạy `flask db upgrade` trước khi Gunicorn khởi động. Không chạy `flask seed-data` trừ khi `SEED_DEFAULT_DATA=true`.
 
-## 8. Sao lưu và khôi phục
+## 8. Backup về máy và khôi phục
 
-Sao lưu database SQLite và upload; dừng app ngắn để copy DB nhất quán:
+Đăng nhập bằng tài khoản **admin**, mở **Backup / Khôi phục**:
+
+1. Nhập mật khẩu backup dài ít nhất 12 ký tự và bấm **Tạo và tải backup**. File `.tmbak` chứa snapshot database cùng toàn bộ `instance/uploads`, được mã hóa trước khi tải xuống.
+2. Giữ file và mật khẩu ở nơi an toàn, tách biệt. Mất mật khẩu thì không thể giải mã backup.
+3. Để nạp backup, chọn file `.tmbak`, nhập mật khẩu và bấm **Tải lên và kiểm tra**. Bước này chỉ kiểm tra và lưu gói vào vùng chờ; chưa thay đổi dữ liệu production.
+4. Sao chép lệnh hiển thị trên trang, chạy trên VPS qua SSH. Lệnh dừng web, yêu cầu xác nhận và mật khẩu backup, đồng thời tạo backup trạng thái hiện tại vào `instance/backups/pre-restore/` trước khi thay dữ liệu:
 
 ```bash
-cd /opt/truck-management
-docker compose stop web
-tar -czf /root/truck-management-backup-$(date +%F).tar.gz instance
-docker compose start web
+cd /opt/truck-management &&
+docker compose stop web &&
+docker compose run --rm --no-deps --entrypoint flask web restore-backup \
+  --file "/app/instance/backups/imports/FILE.tmbak" --confirm-web-stopped &&
+docker compose start web &&
+curl -fsS http://127.0.0.1:5000/health
 ```
 
-Tải file backup về máy an toàn hoặc storage khác. Khôi phục bằng cách dừng `web`, giải nén đè lại thư mục `instance/`, sửa ownership `chown -R 10001:10001 instance`, rồi khởi động lại container.
+Khôi phục **thay thế toàn bộ database và uploads**, không phải nhập/ghép dữ liệu. Sau khi app khởi động, entrypoint chạy các migration còn thiếu. Chuỗi `&&` giữ web ở trạng thái dừng nếu bước khôi phục lỗi; chỉ khởi động lại sau khi đã xử lý lỗi. Nếu cần quay lại trạng thái trước restore, copy file `pre-restore-*.tmbak` vào `instance/backups/imports/` rồi chạy lại lệnh khôi phục với file đó. Sau khi xác nhận hệ thống hoạt động, xóa gói đã nạp khỏi mục **Gói đang chờ khôi phục** để giải phóng dung lượng.
+
+Gói import tối đa 2 GiB; tổng nội dung sau giải nén tối đa 8 GiB theo cấu hình mặc định. Cần dung lượng trống cho file upload và các bản staging/giải nén tạm; với giới hạn mặc định, mức sử dụng tạm có thể tiến gần 18 GiB ngoài dữ liệu đang chạy. Để xử lý file lớn, cấu hình Nginx đang dùng phải có location riêng cho `/admin/backups/import` với `client_max_body_size 2g` và timeout dài cho cả import/download như trong `deploy/nginx/truck-management.conf`. Sau khi cập nhật cấu hình Nginx trên VPS, kiểm tra và reload:
+
+```bash
+nginx -t && systemctl reload nginx
+```
+
+Chỉ admin thấy trang và sử dụng các endpoint backup. Không gửi file backup, mật khẩu mã hóa, `.env` hoặc `SECRET_KEY` vào GitHub/chat.
 
 ## Vận hành nhanh
 

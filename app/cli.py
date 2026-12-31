@@ -2,6 +2,7 @@
 import click
 from flask import current_app
 from flask.cli import with_appcontext
+from pathlib import Path
 
 
 def register_cli_commands(app):
@@ -200,3 +201,41 @@ def register_cli_commands(app):
             click.echo(f'OK — DB accessible, {user_count} users')
         except Exception as e:
             click.echo(f'ERROR: {e}', err=True)
+
+    @app.cli.command('restore-backup')
+    @click.option('--file', 'source_path', required=True,
+                  type=click.Path(exists=True, dir_okay=False, path_type=Path),
+                  help='Gói backup đã tải lên vùng imports.')
+    @click.option('--confirm-web-stopped', is_flag=True, required=True,
+                  help='Xác nhận đã dừng web service trước khi khôi phục.')
+    @with_appcontext
+    def restore_backup_command(source_path, confirm_web_stopped):
+        """Restore an encrypted full-system backup while the web service is stopped."""
+        from app import db
+        from app.backup_archives import BackupArchiveError, restore_backup_bundle
+
+        imports_directory = (Path(current_app.instance_path) / 'backups' / 'imports').resolve()
+        source_path = source_path.resolve()
+        if imports_directory not in source_path.parents:
+            raise click.BadParameter('File phải nằm trong instance/backups/imports.')
+
+        password = click.prompt('Mật khẩu backup', hide_input=True, confirmation_prompt=False)
+        click.confirm(
+            'Lệnh này sẽ thay thế toàn bộ database và uploads hiện tại. Tiếp tục?',
+            abort=True,
+        )
+        try:
+            safety_bundle = restore_backup_bundle(
+                db.engine,
+                current_app.config['PHOI_ATTACHMENT_UPLOAD_FOLDER'],
+                source_path,
+                password,
+                Path(current_app.instance_path) / 'backups' / 'pre-restore',
+                current_app.root_path,
+                current_app.config['BACKUP_MAX_UNPACKED_BYTES'],
+            )
+        except (BackupArchiveError, OSError, RuntimeError) as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        click.echo(f'Khôi phục hoàn tất. Backup trước khi khôi phục: {safety_bundle}')
+        click.echo('Khởi động web để entrypoint áp dụng migration và kiểm tra health.')

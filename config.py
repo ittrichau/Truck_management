@@ -16,6 +16,8 @@ class Config:
     )
     PHOI_ATTACHMENT_MAX_DIMENSION = int(os.environ.get('PHOI_ATTACHMENT_MAX_DIMENSION', '2000'))
     PHOI_ATTACHMENT_JPEG_QUALITY = int(os.environ.get('PHOI_ATTACHMENT_JPEG_QUALITY', '82'))
+    BACKUP_MAX_UPLOAD_BYTES = int(os.environ.get('BACKUP_MAX_UPLOAD_BYTES', str(2 * 1024 ** 3)))
+    BACKUP_MAX_UNPACKED_BYTES = int(os.environ.get('BACKUP_MAX_UNPACKED_BYTES', str(8 * 1024 ** 3)))
 
     # CSRF Protection
     WTF_CSRF_ENABLED = True

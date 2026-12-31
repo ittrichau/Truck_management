@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Backup và khôi phục{% endblock %}
+{% block content %}
+<h5><i class="bi bi-database"></i> Backup và khôi phục</h5>
+
+<div class="alert alert-warning">
+  Backup chứa toàn bộ database, tài khoản và chứng từ. Chỉ tải xuống máy an toàn.
+  Khôi phục sẽ thay thế toàn bộ dữ liệu hiện tại; không dùng để nhập/ghép dữ liệu.
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Tạo backup về máy</div>
+  <div class="card-body">
+    <p class="small text-muted">Gói gồm database và toàn bộ ảnh/tệp đính kèm, được mã hóa bằng mật khẩu do admin đặt.</p>
+    <form method="post" action="{{ url_for('backups.download') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="backup-password">Mật khẩu mã hóa (ít nhất 12 ký tự)</label>
+        <input class="form-control" id="backup-password" name="backup_password" type="password" minlength="12" autocomplete="new-password" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="backup-password-confirmation">Nhập lại mật khẩu</label>
+        <input class="form-control" id="backup-password-confirmation" name="backup_password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
+      </div>
+      <button class="btn btn-primary" type="submit"><i class="bi bi-download"></i> Tạo và tải backup</button>
+    </form>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header">Nạp gói backup</div>
+  <div class="card-body">
+    <p class="small text-muted">
+      Tải lên chỉ kiểm tra và đưa gói vào vùng chờ; chưa thay đổi dữ liệu. Sau đó cần dừng web và chạy lệnh khôi phục trên máy chủ.
+      Giới hạn file: {{ (max_upload_bytes / 1024 / 1024 / 1024)|round(1) }} GB.
+    </p>
+    <form method="post" action="{{ url_for('backups.import_backup') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label" for="backup-file">File backup (.tmbak)</label>
+        <input class="form-control" id="backup-file" name="backup_file" type="file" accept=".tmbak,application/octet-stream" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="import-password">Mật khẩu backup</label>
+        <input class="form-control" id="import-password" name="backup_password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-outline-danger" type="submit"><i class="bi bi-upload"></i> Tải lên và kiểm tra</button>
+    </form>
+  </div>
+</div>
+
+{% if pending %}
+<div class="card">
+  <div class="card-header">Gói đang chờ khôi phục</div>
+  <div class="list-group list-group-flush">
+    {% for item in pending %}
+    <div class="list-group-item">
+      <div class="d-flex justify-content-between flex-wrap gap-2">
+        <strong>{{ item.name }}</strong>
+        <span class="text-muted small">{{ item.size|filesizeformat }}</span>
+      </div>
+      <div class="small text-muted">Tải lên: {{ item.uploaded_at }}</div>
+      <pre class="small bg-light p-2 mt-2 mb-0"><code>cd /opt/truck-management &amp;&amp;
+docker compose stop web &amp;&amp;
+docker compose run --rm --no-deps --entrypoint flask web restore-backup --file "/app/instance/backups/imports/{{ item.name }}" --confirm-web-stopped &amp;&amp;
+docker compose start web</code></pre>
+      <form class="mt-2" method="post" action="{{ url_for('backups.delete_import', backup_id=item.name[:-6]) }}" onsubmit="return confirm('Xóa gói backup đang chờ này?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-trash"></i> Xóa gói đang chờ</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

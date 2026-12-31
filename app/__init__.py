@@ -75,6 +75,7 @@ def create_app(config_name=None):
 
     # Register blueprints
     from app.routes.management import bp as management_bp
+    from app.routes.backups import bp as backups_bp
     from app.routes.auth import bp as auth_bp
     from app.routes.trucks import bp as trucks_bp
     from app.routes.customers import bp as customers_bp
@@ -87,6 +88,7 @@ def create_app(config_name=None):
     from app.routes.planning import bp as planning_bp
 
     app.register_blueprint(management_bp)
+    app.register_blueprint(backups_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(trucks_bp)
     app.register_blueprint(customers_bp)
