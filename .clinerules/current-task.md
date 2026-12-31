@@ -1,9 +1,14 @@
-# Current Task
+﻿# Current Task
 
 ## Active task
 - Không có.
 
 ## Recent completed
+- **2026-12-31 — Tách bản in phơi cho tài xế và bản in doanh thu:**
+  - Phạm vi/file mã: `app/routes/phoi.py`, `app/templates/phoi/detail.html`, `app/templates/phoi/detail_print.html`, `tests/test_phoi_completion_print.py`.
+  - Quyết định (người dùng đã duyệt): `/phoi/<id>/print?type=driver` là bản tài xế; URL cũ giữ bản doanh thu cho kế toán/quản lý/admin. Tài xế luôn nhận bản tài xế. Bản này kê dầu, bốc vác, chi phí khác, sửa xe, phí đường, công, đã thu/đã ứng; ẩn cước, doanh thu, quản lý đã thu, công nợ, lợi nhuận. Không đổi schema, công thức hay quyền xem phơi.
+  - Xác thực: chạy 334 test, 3 lỗi assert + 1 lỗi thiếu `suggest_trip_draft` thuộc test gợi ý chuyến AI (ngoài phạm vi); test Chrome lỗi dọn file tạm ở lượt đầu, chạy lại đạt, mọi bản in vừa 1 trang A4.
+  - Rủi ro/không lặp lại: ghi chú nhập tự do vẫn in trên bản tài xế. Không đưa số liệu doanh thu vào phần dùng chung của hai bản in.
 - **2026-12-28 — Backup mã hóa dành cho admin và khôi phục ngoại tuyến:**
   - Phạm vi/file mã: thêm `app/backup_archives.py`, `app/routes/backups.py`, `app/templates/admin/backups.html`, `tests/test_backup_restore.py`; cập nhật `app/__init__.py`, `app/cli.py`, `app/templates/base.html`, `config.py`, `deploy/backup_database.py`, `deploy/nginx/truck-management.conf`, `deploy/VPS_UBUNTU.md`, `requirements.txt` và test backup helper `tests/test_manager_scope_migration.py`. Không sửa `app/ai_trip_suggestions.py` có sẵn.
   - Luồng/quyết định: chỉ admin được tạo/tải gói `.tmbak` mã hóa AES-GCM, xác thực manifest/checksum, gồm database và toàn bộ uploads. Upload chỉ kiểm tra rồi đưa vào vùng chờ; restore chỉ qua `flask restore-backup` khi web đã dừng, có xác nhận, tạo recovery bundle trước khi thay toàn bộ DB/uploads và giữ web dừng nếu bước restore lỗi. SQLite swap có rollback; PostgreSQL dùng `pg_restore --single-transaction` và thử phục hồi dump trước nếu restore lỗi. Kiểm tra schema backup có nằm trong lịch sử migration hỗ trợ; không thêm migration hay thay công thức, quyền hiện có, URL phơi, liên kết fuel. Nginx chỉ nới request size/timeouts trên endpoint backup; lệnh vận hành dùng `&&` để tránh tự khởi động web sau lỗi.

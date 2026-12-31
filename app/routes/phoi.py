@@ -735,7 +735,9 @@ def print_view(id):
         flash('Bạn không có quyền xem phơi này.', 'danger')
         return redirect(url_for('phoi.index'))
 
-    return render_template('phoi/detail_print.html', phoi=phoi)
+    # Fail closed: only operational staff may receive the revenue copy.
+    driver_copy = not current_user.is_manager_or_admin() or request.args.get('type') == 'driver'
+    return render_template('phoi/detail_print.html', phoi=phoi, driver_copy=driver_copy)
 
 
 @bp.route('/phoi/<int:id>/edit', methods=['GET', 'POST'])

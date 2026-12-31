@@ -360,14 +360,45 @@ class PhoiCompletionPrintTests(unittest.TestCase):
             self.assertIn([label, '0 VNĐ'], rows)
         self.assertNotIn('Xăng (', html)
 
-    def test_driver_print_keeps_financial_details_private(self):
+    def test_driver_copy_shows_only_driver_money(self):
         self.returns()
         self.fuel()
-        html = self.print_html(self.driver)
-        for label in ('Công nợ còn lại', 'Còn phải thu:', 'Lợi nhuận chủ xe',
-                      'Doanh thu:', 'Quản lý/chủ xe đã thu', 'Tổng bồi dưỡng bốc vác', 'Dầu ('):
-            self.assertNotIn(label, html)
-        self.assertIn('ĐỐI CHIẾU THANH TOÁN', html)
+        self.fuel('12.5', '275000', 'driver')
+        db.session.add(PhoiExpense(phoi_id=self.phoi.id, category='toll_fee', amount=350000))
+        db.session.commit()
+        requests = ((self.driver, ''), (self.driver, '?type=full'),
+                    (self.manager, '?type=driver'), (self.admin, '?type=driver'))
+        for user, query in requests:
+            with self.subTest(role=user.role, query=query):
+                self.login(user)
+                html = self.client.get(f'/phoi/{self.phoi.id}/print{query}').get_data(as_text=True)
+                for label in ('Công nợ còn lại', 'Còn phải thu', 'Lợi nhuận chủ xe', 'Doanh thu',
+                              'Quản lý/chủ xe đã thu', 'Quản lý đã thu', 'Tổng chi<'):
+                    # The stylesheet and the staff-only switch link are not part of the sheet.
+                    sheet = html.split('data-print-sheet>')[1].split('print-controls')[0]
+                    self.assertNotIn(label, sheet)
+                for amount in ('3,600,000', '4,000,000', '15,600,000'):
+                    self.assertNotIn(amount, html)
+                rows = TableRows(html).rows
+                self.assertIn(['Bồi dưỡng bốc vác', '230,000 VNĐ'], rows)
+                self.assertIn(['Phí đường', '350,000 VNĐ'], rows)
+                self.assertIn(['Công tài xế', '450,000 VNĐ'], rows)
+                self.assertIn(['Tổng đã chi + công', '955,000 VNĐ'], rows)
+                self.assertIn(['Tài xế đã thu', '1,100,000 VNĐ'], rows)
+                self.assertEqual(sum(row[0].startswith('Dầu (') for row in rows), 2)
+
+    def test_driver_copy_marks_uncollected_trip(self):
+        self.phoi.revenue_collected = 0
+        db.session.commit()
+        self.assertIn('Chưa thu', self.print_html(self.driver))
+
+    def test_detail_offers_both_copies_to_staff_only(self):
+        for user, expected in ((self.manager, True), (self.admin, True), (self.driver, False)):
+            with self.subTest(role=user.role):
+                self.login(user)
+                html = self.client.get(f'/phoi/{self.phoi.id}').get_data(as_text=True)
+                self.assertEqual('print?type=driver' in html, expected)
+                self.assertEqual('In doanh thu' in html, expected)
 
     def test_create_and_detail_explain_that_returns_are_optional(self):
         for url in ('/phoi/create', f'/phoi/{self.phoi.id}'):

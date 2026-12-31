@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from 'phoi/_cargo_items.html' import cargo_details %}
-{% block title %}{{ phoi.phoi_number }} - In Phơi{% endblock %}
+{% block title %}{{ phoi.phoi_number }} - In Phơi{% if driver_copy %} (Tài xế){% endif %}{% endblock %}
 
 {% block extra_head %}
 <style id="phoi-print-styles">
@@ -282,7 +282,7 @@
     <!-- Header -->
     <div class="phoi-print-header">
         <div>
-            <h3>PHIẾU PHƠI</h3>
+            <h3>PHIẾU PHƠI{% if driver_copy %} - TÀI XẾ{% endif %}</h3>
             <div style="font-size:0.85rem; color:#6c757d;">Mã: {{ phoi.phoi_number }}</div>
         </div>
         <div style="text-align:right;">
@@ -327,7 +327,11 @@
                 <div class="return-trip-field"><span class="print-label">KM đầu:</span> <span class="print-value">{{ phoi.km_start if phoi.km_start is not none else '--' }} km</span></div>
                 <div class="return-trip-field"><span class="print-label">KM cuối:</span> <span class="print-value">{{ phoi.km_end if phoi.km_end is not none else '--' }} km</span></div>
                 <div class="return-trip-field"><span class="print-label">Tổng KM:</span> <span class="print-value">{{ phoi.km_total if phoi.km_total is not none else '--' }} km</span></div>
-                {% if current_user.is_manager_or_admin() and not phoi.additional_cargo() %}
+                {% if driver_copy %}
+                {% set collected = phoi.cargo_rows()|map(attribute='revenue_collected')|map('default', 0, true)|sum %}
+                <div class="return-trip-field"><span class="print-label">Tài xế đã thu:</span> <span class="print-value">{{ '{:,.0f} VNĐ'.format(collected) if collected else 'Chưa thu' }}</span></div>
+                {% endif %}
+                {% if not driver_copy and not phoi.additional_cargo() %}
                 <div class="return-trip-field"><span class="print-label">Doanh thu:</span> <span class="print-value">{{ '{:,.0f}'.format(phoi.revenue_full or 0) }} VNĐ{% if phoi.payment_method == 'per_ton' and phoi.price_per_ton %} ({{ '{:,.0f}'.format(phoi.price_per_ton) }} VNĐ/tấn){% else %} (bao chuyến){% endif %}</span></div>
                 <div class="return-trip-field"><span class="print-label">Tài xế đã thu:</span> <span class="print-value">{{ '{:,.0f}'.format(phoi.revenue_collected or 0) }} VNĐ</span></div>
                 {% if phoi.manager_revenue_collected %}
@@ -336,7 +340,7 @@
                 <div class="return-trip-field"><span class="print-label">Còn phải thu:</span> <span class="print-value">{{ '{:,.0f}'.format(phoi.revenue_full - phoi.revenue_collected - phoi.manager_revenue_collected) }} VNĐ</span></div>
                 {% endif %}
             </div>
-            {{ cargo_details(phoi, current_user.is_manager_or_admin()) }}
+            {{ cargo_details(phoi, not driver_copy) }}
             {% for expense in phoi.expenses.filter_by(category='other', return_trip_id=none).all() %}
             <div class="other-expense-print"><strong>Chi phí khác chuyến đi (tài xế ứng): {{ '{:,.0f}'.format(expense.amount) }} VNĐ</strong> · {{ expense.description }}</div>
             {% endfor %}
@@ -354,7 +358,7 @@
                 <div class="return-trip-field"><span class="print-label">Khách hàng:</span> <span class="print-value">{{ trip.customer.name if trip.customer else '--' }}</span></div>
                 <div class="return-trip-field"><span class="print-label">Hàng hóa:</span> <span class="print-value">{{ trip.cargo_description or '--' }}</span></div>
                 <div class="return-trip-field"><span class="print-label">Khối lượng:</span> <span class="print-value">{{ trip.cargo_weight_tons or '--' }} tấn</span></div>
-                {% if current_user.is_manager_or_admin() %}
+                {% if not driver_copy %}
                 <div class="return-trip-field"><span class="print-label">Doanh thu:</span> <span class="print-value">{{ '{:,.0f}'.format(trip.revenue_full or 0) }} VNĐ{% if trip.payment_method == 'per_ton' and trip.price_per_ton %} ({{ '{:,.0f}'.format(trip.price_per_ton) }} VNĐ/tấn){% else %} (bao chuyến){% endif %}</span></div>
                 <div class="return-trip-field"><span class="print-label">Tài xế đã thu:</span> <span class="print-value">{{ '{:,.0f}'.format(trip.revenue_collected or 0) }} VNĐ</span></div>
                 {% if trip.manager_revenue_collected %}
@@ -363,7 +367,11 @@
                 <div class="return-trip-field"><span class="print-label">Còn phải thu:</span> <span class="print-value">{{ '{:,.0f}'.format(trip.revenue_full - trip.revenue_collected - trip.manager_revenue_collected) }} VNĐ</span></div>
                 {% endif %}
                 {% endif %}
-                {{ cargo_details(trip, current_user.is_manager_or_admin()) }}
+                {% if driver_copy %}
+                {% set collected = trip.cargo_rows()|map(attribute='revenue_collected')|map('default', 0, true)|sum %}
+                <div class="return-trip-field"><span class="print-label">Tài xế đã thu:</span> <span class="print-value">{{ '{:,.0f} VNĐ'.format(collected) if collected else 'Chưa thu' }}</span></div>
+                {% endif %}
+                {{ cargo_details(trip, not driver_copy) }}
                 {% if trip.attachment_count('weigh_ticket') %}
                 <div class="return-trip-field"><span class="print-label">Phiếu cân:</span> <span class="print-value">{{ trip.attachment_count('weigh_ticket') }} ảnh</span></div>
                 {% endif %}
@@ -387,7 +395,53 @@
     </section>
     {% endif %}
 
-    {% if current_user.is_manager_or_admin() %}
+    {% if driver_copy %}
+    {% set fuels = phoi.fuel_logs|sort(attribute='id')|sort(attribute='refuel_date') %}
+    {% set expenses = phoi.expenses.all() %}
+    {% set porter_total = expenses|selectattr('category', 'equalto', 'porter_fee')|sum(attribute='amount') + phoi.return_trips.all()|sum(attribute='porter_fee') %}
+    {% set other_total = expenses|selectattr('category', 'equalto', 'other')|sum(attribute='amount') %}
+    {% set repairs = expenses|selectattr('category', 'equalto', 'repair')|list %}
+    {% set toll_fees = expenses|selectattr('category', 'equalto', 'toll_fee')|list %}
+    {% macro fuel_row(fuel) %}
+    {% set attached_count = fuel.attached_phoi_count() %}
+    <tr class="sub-row"><td>Dầu ({{ '{:,.3f}'.format(fuel.liters).rstrip('0').rstrip('.') }} lít)<br><small>{{ fuel.refuel_date.strftime('%d/%m/%Y') }} · {{ 'Tài xế tự trả' if fuel.paid_by == 'driver' else 'Chủ xe trả' }}{% if attached_count > 1 %} · Phân bổ 1/{{ attached_count }} chi phí{% endif %}</small></td><td class="amount">{{ '{:,.0f}'.format(fuel.total_cost / attached_count if attached_count else 0) }} VNĐ</td></tr>
+    {% endmacro %}
+    <section class="print-section driver-costs">
+        <h4 class="print-section-title">03 / BẢNG KÊ TIỀN TÀI XẾ <span style="float:right;font-size:9pt;font-weight:400;">Đơn vị: VNĐ</span></h4>
+        <div class="finance-columns">
+        <table class="phoi-financial-table">
+            <tr style="font-weight:600; color:#555;"><td>Tài xế ứng và công</td><td></td></tr>
+            {% for fuel in fuels if fuel.paid_by == 'driver' %}{{ fuel_row(fuel) }}{% endfor %}
+            <tr class="sub-row"><td>Bồi dưỡng bốc vác</td><td class="amount">{{ '{:,.0f}'.format(porter_total) }} VNĐ</td></tr>
+            {% if other_total %}
+            <tr class="sub-row"><td>Chi phí khác (chi tiết theo chuyến ở trên)</td><td class="amount">{{ '{:,.0f}'.format(other_total) }} VNĐ</td></tr>
+            {% endif %}
+            {% for exp in repairs if exp.driver_paid %}
+            <tr class="sub-row"><td>Sửa xe (tài xế trả)<br><small>{{ exp.description }}</small></td><td class="amount">{{ '{:,.0f}'.format(exp.amount) }} VNĐ</td></tr>
+            {% endfor %}
+            <tr><td>Công tài xế</td><td class="amount">{{ '{:,.0f}'.format(phoi.driver_wage) }} VNĐ</td></tr>
+            <tr class="total-row"><td>Tổng đã chi + công</td><td class="amount">{{ '{:,.0f}'.format(phoi.driver_out_of_pocket_expenses() + phoi.driver_wage) }} VNĐ</td></tr>
+            <tr><td>Tài xế đã thu</td><td class="amount">{{ '{:,.0f}'.format(phoi.total_revenue_collected()) }} VNĐ</td></tr>
+            <tr><td>Tiền đã ứng cho tài xế</td><td class="amount">{{ '{:,.0f}'.format(phoi.driver_advance or 0) }} VNĐ</td></tr>
+        </table>
+        <table class="phoi-financial-table">
+            <tr style="font-weight:600; color:#555;"><td>Chủ xe trả (không tính vào tiền tài xế)</td><td></td></tr>
+            {% for fuel in fuels if fuel.paid_by != 'driver' %}{{ fuel_row(fuel) }}{% endfor %}
+            {% if not fuels %}
+            <tr class="sub-row"><td>Dầu (0 lít)</td><td class="amount">0 VNĐ</td></tr>
+            {% endif %}
+            {% for exp in toll_fees %}
+            <tr class="sub-row"><td>Phí đường</td><td class="amount">{{ '{:,.0f}'.format(exp.amount) }} VNĐ</td></tr>
+            {% else %}
+            <tr class="sub-row"><td>Phí đường</td><td class="amount">Chưa nhập</td></tr>
+            {% endfor %}
+            {% for exp in repairs if not exp.driver_paid %}
+            <tr class="sub-row"><td>Sửa xe (chủ xe trả)<br><small>{{ exp.description }}</small></td><td class="amount">{{ '{:,.0f}'.format(exp.amount) }} VNĐ</td></tr>
+            {% endfor %}
+        </table>
+        </div>
+    </section>
+    {% else %}
     <section class="print-section finance-section">
         <h4 class="print-section-title">03 / TỔNG HỢP TÀI CHÍNH <span style="float:right;font-size:9pt;font-weight:400;">Đơn vị: VNĐ</span></h4>
         <div class="finance-columns">
@@ -438,7 +492,7 @@
                 {% endif %}
                 <div class="settlement-details">Đã chi + công: {{ '{:,.0f}'.format(phoi.driver_out_of_pocket_expenses() + phoi.driver_wage) }} VNĐ · Đã thu: {{ '{:,.0f}'.format(phoi.total_revenue_collected()) }} VNĐ<br>Quản lý đã ứng (trừ khi quyết toán): {{ '{:,.0f}'.format(phoi.driver_advance or 0) }} VNĐ</div>
             </div>
-            {% if current_user.is_manager_or_admin() %}
+            {% if not driver_copy %}
             <div class="owner-profit">
                 <div class="settlement-label">Lợi nhuận chủ xe</div>
                 <div class="settlement-amount {% if phoi.owner_profit() >= 0 %}profit-positive{% else %}profit-negative{% endif %}">{{ '{:,.0f}'.format(phoi.owner_profit()) }} VNĐ</div>
@@ -463,6 +517,11 @@
         <button onclick="window.print()" class="btn btn-primary" style="padding: 6px 20px;">
             <i class="bi bi-printer"></i> In phiếu phơi
         </button>
+        {% if current_user.is_manager_or_admin() %}
+        <a href="{{ url_for('phoi.print_view', id=phoi.id, type=none if driver_copy else 'driver') }}" class="btn btn-outline-info" style="padding: 6px 20px;">
+            {{ 'Xem bản doanh thu' if driver_copy else 'Xem bản tài xế' }}
+        </a>
+        {% endif %}
         <a href="{{ url_for('phoi.detail', id=phoi.id) }}" class="btn btn-outline-secondary" style="padding: 6px 20px;">
             ← Quay lại
         </a>
